@@ -1,0 +1,22 @@
+--- a/drivers/battery/charger/sm5714_charger/sm5714_charger_oper.c
++++ b/drivers/battery/charger/sm5714_charger/sm5714_charger_oper.c
+@@ -145,12 +145,17 @@
+ 			oper_info->current_table.BST_OUT, oper_info->current_table.OTG_CURRENT);
+ 
+ 	/* Check actvated Suspend Mode */
+-	if (new_status & (0x1 << SM5714_CHARGER_OP_EVENT_SUSPEND)) {
++	if ((new_status & (0x1 << SM5714_CHARGER_OP_EVENT_SUSPEND)) &&
++	    !(new_status & ((0x1 << SM5714_CHARGER_OP_EVENT_TORCH) |
++			    (0x1 << SM5714_CHARGER_OP_EVENT_FLASH)))) {
+ 		i = oper_info->max_table_num - 1;    /* Reserved SUSPEND Mode Table index */
+ 	} else {
++		/* m42: a lit torch/flash overrides suspend, else the LED gets no power */
++		unsigned char match = new_status & ~(0x1 << SM5714_CHARGER_OP_EVENT_SUSPEND);
++
+ 		/* Search matched Table */
+ 		for (i = 0; i < oper_info->max_table_num; ++i) {
+-			if (new_status == sm5714_charger_op_mode_table[i].status) {
++			if (match == sm5714_charger_op_mode_table[i].status) {
+ 				break;
+ 			}
+ 		}
