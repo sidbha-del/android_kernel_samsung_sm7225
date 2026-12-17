@@ -1,0 +1,44 @@
+diff --git a/techpack/display/msm/dsi/dsi_panel.c b/techpack/display/msm/dsi/dsi_panel.c
+index ed24eb0..929dede 100644
+--- a/techpack/display/msm/dsi/dsi_panel.c
++++ b/techpack/display/msm/dsi/dsi_panel.c
+@@ -773,8 +773,14 @@ static int dsi_panel_tx_cmd_set(struct dsi_panel *panel,
+ 			!set->exclusive_pass)) {
+ 		LCD_INFO("[SDE] %s: wait.. cmd[%d]=%s\n", __func__,
+ 				type, ss_get_cmd_name(type));
+-		wait_event(vdd->exclusive_tx.ex_tx_waitq,
+-				!vdd->exclusive_tx.enable);
++		/* m42: bounded, same reason as ss_event_frame_update_pre() */
++		if (!wait_event_timeout(vdd->exclusive_tx.ex_tx_waitq,
++				!vdd->exclusive_tx.enable,
++				msecs_to_jiffies(2000))) {
++			LCD_ERR("m42: exclusive mode stuck for 2s, clearing it (cmd[%d])\n", type);
++			vdd->exclusive_tx.enable = 0;
++			wake_up_all(&vdd->exclusive_tx.ex_tx_waitq);
++		}
+ 		LCD_INFO("[SDE] %s: pass, cmd[%d]=%s\n", __func__,
+ 				type, ss_get_cmd_name(type));
+ 	}
+diff --git a/techpack/display/msm/samsung/ss_dsi_panel_common.c b/techpack/display/msm/samsung/ss_dsi_panel_common.c
+index 829f589..e3c34e5 100644
+--- a/techpack/display/msm/samsung/ss_dsi_panel_common.c
++++ b/techpack/display/msm/samsung/ss_dsi_panel_common.c
+@@ -681,8 +681,16 @@ void ss_event_frame_update_pre(struct samsung_display_driver_data *vdd)
+ 	if (unlikely(vdd->exclusive_tx.enable)) {
+ 		if (unlikely(!vdd->exclusive_tx.permit_frame_update)) {
+ 			LCD_INFO("exclusive mode on, stop frame update\n");
+-			wait_event(vdd->exclusive_tx.ex_tx_waitq,
+-				!vdd->exclusive_tx.enable);
++			/* m42: never wait forever here. A flag left set froze the
++			 * composer for good (2026-12-15), and with it the phone.
++			 */
++			if (!wait_event_timeout(vdd->exclusive_tx.ex_tx_waitq,
++					!vdd->exclusive_tx.enable,
++					msecs_to_jiffies(2000))) {
++				LCD_ERR("m42: exclusive mode stuck for 2s, clearing it (frame update)\n");
++				vdd->exclusive_tx.enable = 0;
++				wake_up_all(&vdd->exclusive_tx.ex_tx_waitq);
++			}
+ 			LCD_INFO("continue frame update\n");
+ 		}
+ 	}
