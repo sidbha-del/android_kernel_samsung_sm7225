@@ -1,0 +1,16 @@
+ALSA: jack: assign idev in snd_jack_report
+
+A stable merge left snd_jack_report() reporting keys and switches through an
+uninitialised pointer, so the headphone jack and headset buttons never reached
+userspace.
+
+--- a/sound/core/jack.c
++++ b/sound/core/jack.c
+@@ -399,6 +399,7 @@
+ 		mutex_unlock(&jack->input_dev_lock);
+ 		return;
+ 	}
++	idev = jack->input_dev;
+ 
+ 	for (i = 0; i < ARRAY_SIZE(jack->key); i++) {
+ 		int testbit = SND_JACK_BTN_0 >> i;
