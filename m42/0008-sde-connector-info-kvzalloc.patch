@@ -1,0 +1,34 @@
+--- a/techpack/display/msm/sde/sde_connector.c
++++ b/techpack/display/msm/sde/sde_connector.c
+@@ -12,6 +12,7 @@
+ #include "sde_encoder.h"
+ #include <linux/backlight.h>
+ #include <linux/string.h>
++#include <linux/mm.h>
+ #include "dsi_drm.h"
+ #include "dsi_display.h"
+ #include "sde_crtc.h"
+@@ -2434,7 +2435,13 @@
+ 		return -EINVAL;
+ 	}
+ 
+-	info = kzalloc(sizeof(*info), GFP_KERNEL);
++	/*
++	 * m42: sde_kms_info is just over 8 KB, so kzalloc needs an order-2
++	 * block. This runs from sde_kms_pm_resume(), where that can fail on
++	 * fragmented memory and leave the display off until a restart.
++	 * The buffer is scratch (copied into the blob below), so vmalloc is fine.
++	 */
++	info = kvzalloc(sizeof(*info), GFP_KERNEL);
+ 	if (!info)
+ 		return -ENOMEM;
+ 
+@@ -2492,7 +2499,7 @@
+ 			SDE_KMS_INFO_DATALEN(info),
+ 			prop_id);
+ exit:
+-	kfree(info);
++	kvfree(info);
+ 
+ 	return rc;
+ }

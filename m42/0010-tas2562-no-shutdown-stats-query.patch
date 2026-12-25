@@ -1,0 +1,20 @@
+m42: do not query SmartPA statistics at amp shutdown (2 s DSP timeout blocks the audio HAL)
+
+--- a/techpack/audio/asoc/codecs/tas2562/tas2562-codec.c	2026-12-25 13:11:59.136579600 +0530
++++ b/techpack/audio/asoc/codecs/tas2562/tas2562-codec.c	2026-12-25 13:11:59.273650100 +0530
+@@ -378,9 +378,12 @@
+ 			p_tas2562->mn_power_state = TAS2562_POWER_SHUTDOWN;
+ 		msleep(20);
+ 		p_tas2562->enable_irq(p_tas2562, false);
+-#ifdef CONFIG_TAS25XX_ALGO
+-		tas25xx_update_big_data();
+-#endif
++		/*
++		 * m42: no tas25xx_update_big_data() here. The DSP does not answer this
++		 * statistics query while the path is shutting down, so it blocked the
++		 * audio HAL for the full 2 s APR timeout. A call opening its microphone
++		 * in that window gave up and sent no audio. It only fed bigdata sysfs.
++		 */
+ 		break;
+ 
+ 	default:
